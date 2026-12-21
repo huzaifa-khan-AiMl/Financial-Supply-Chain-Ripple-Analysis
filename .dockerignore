@@ -1,0 +1,33 @@
+
+# Git metadata and docs
+.git/
+.gitignore
+docs/
+figures/
+README.md
+LICENSE
+
+# Local Python virtual environments and caches
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Editor / OS junk and secrets
+.vscode/
+.idea/
+.DS_Store
+.env
+*.log
+
+# Large local data dumps (bind-mounted at runtime instead of baked into image)
+data/*
+!data/.gitkeep
+financial-supply-chain.env/
+.env.*
+

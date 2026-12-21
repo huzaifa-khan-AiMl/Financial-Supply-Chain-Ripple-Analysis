@@ -1,0 +1,44 @@
+services:
+  db:
+    image: postgres:18
+    container_name: ripple-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ripple_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ripple_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-ripple_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./sql:/sql
+      - ./data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h localhost -U ${POSTGRES_USER:-ripple_user} -d ${POSTGRES_DB:-ripple_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  app:
+    build: .
+    container_name: ripple-app
+    working_dir: /app
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-ripple_db}
+      DB_USER: ${POSTGRES_USER:-ripple_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-ripple_pass}
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./data:/app/data
+      - ./scripts:/app/scripts
+      - ./sql:/app/sql
+      - ./notebooks:/app/notebooks
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

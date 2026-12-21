@@ -1,2 +1,3 @@
-\copy assets FROM '/tmp/assets.csv' DELIMITER ',' CSV HEADER
-\copy market_data FROM '/tmp/market_data.csv' DELIMITER ',' CSV HEADER
+
+\copy assets FROM '/data/raw/assets.csv' DELIMITER ',' CSV HEADER
+\copy market_data FROM '/data/raw/market_data.csv' DELIMITER ',' CSV HEADER

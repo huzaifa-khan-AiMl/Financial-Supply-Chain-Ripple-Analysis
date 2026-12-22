@@ -315,7 +315,7 @@ Run the full pipeline (data ingestion, PostgreSQL loading/validation, and Jupyte
 
 ### 1. Clone the repository
 ```bash
-git clone [https://github.com/huzaifa-khan-AiMl/Financial-Supply-Chain-Ripple-Analysis.git](https://github.com/huzaifa-khan-AiMl/Financial-Supply-Chain-Ripple-Analysis.git)
+git clone [paste the link from the repo]
 cd Financial-Supply-Chain-Ripple-Analysis
 ```
 

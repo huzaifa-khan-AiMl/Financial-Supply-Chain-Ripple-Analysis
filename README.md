@@ -1,6 +1,6 @@
 # 🍎 Financial Supply Chain Ripple Analysis
 
-An exploratory financial data Analysis project investigating whether Apple's 2018 stock-price shock was reflected across related upstream companies and how those movements evolved relative to the broader technology sector
+An exploratory financial data analysis project investigating whether Apple's 2018 stock-price shock was reflected across related upstream companies and how those movements evolved relative to the broader technology sector. The full pipeline is containerized with **Docker Compose** (PostgreSQL + JupyterLab) for one-command reproducibility.
 
 The project combines **Python time-series analysis, PostgreSQL data management, SQL validation, financial EDA, correlation analysis, lead-lag analysis, relative performance analysis, volume analysis, and post-event recovery analysis**.
 
@@ -62,7 +62,7 @@ It is **not treated as an independent control**, because Apple itself is a const
 
 - **SQL for data management and validation**
 - **Python for statistical analysis and visualization**
-- **domain context for interpretation**
+- **Domain context for interpretation**
 
 ---
 
@@ -106,6 +106,15 @@ Validation includes checks for:
 - valid market observations
 
 ---
+
+### Containerized setup
+
+The entire pipeline runs inside a two-container Docker Compose stack:
+
+- **`ripple-db` (`postgres:18`)** — stores and validates the database tables, persisted in a named Docker volume (`pgdata` → `/var/lib/postgresql`). Host port 5433 maps to container port 5432 to avoid conflicting with a local PostgreSQL installation.
+- **`ripple-app` (`ubuntu:24.04`)** — runs Python 3, yfinance, SQLAlchemy, and JupyterLab, waiting on ripple-db's pg_isready healthcheck before starting.
+
+Inside Docker, `ripple-app` reaches PostgreSQL over Compose's internal network using hostname db and port 5432. Local folders (`./data`, `./scripts`, `./sql`, `./notebooks`) are bind-mounted into the containers so code and CSV updates apply immediately without rebuilding.
 
 ## Data Transformation & Derived Metrics
 
@@ -210,8 +219,6 @@ The analysis continues into Q1 2019 to examine whether the assets continued movi
 
 ---
 
----
-
 ## Key Findings
 
 ### 1. Apple experienced a materially larger decline than the technology benchmark
@@ -232,9 +239,7 @@ A diversified supplier's stock-price decline should not automatically be interpr
 ### 6. Qualitative business context matters
 The analysis also highlights how changing supplier relationships can materially affect interpretation. Quantitative models can misclassify relationships when the underlying business context changes during the event window.
 
----
-
-## Technologies
+---## Technologies
 
 ### Programming & Analysis
 - Python 3
@@ -244,16 +249,18 @@ The analysis also highlights how changing supplier relationships can materially 
 - Seaborn
 
 ### Database & SQL
-- PostgreSQL
+- PostgreSQL 18
 - SQLAlchemy
+- psycopg[binary]
 - SQL
 
-### Financial Data
-- `yfinance`
-- Historical OHLCV market data
+### Infrastructure & Environment
+- Docker & Docker Compose
+- JupyterLab
 
-### Environment
-- Jupyter Notebook
+### Financial Data
+- yfinance
+- Historical OHLCV market data
 
 ---
 
@@ -264,14 +271,14 @@ Financial-Supply-Chain-Ripple-Analysis/
 │
 ├── data/
 │   └── raw/
+│       ├── assets.csv          
 │       └── market_data.csv
 │
 ├── figures/
 │   ├── q4_drawdown.png
-│   ├── correlation_shift.png   
-│   ├── lead_lag.png    
-│   └── recovery_q1_2019.png    
-│       
+│   ├── correlation_shift.png
+│   ├── lead_lag.png
+│   └── recovery_q1_2019.png
 │
 ├── notebooks/
 │   └── Ripple_Effect_Analysis.ipynb
@@ -284,7 +291,10 @@ Financial-Supply-Chain-Ripple-Analysis/
 │   ├── load_csv.sql
 │   └── data_validation.sql
 │
+├── .dockerignore
 ├── .gitignore
+├── Dockerfile
+├── docker-compose.yml
 ├── LICENSE
 ├── requirements.txt
 └── README.md
@@ -294,32 +304,68 @@ Financial-Supply-Chain-Ripple-Analysis/
 
 ## Reproducibility
 
-The repository separates the major stages of the workflow:
+## Quick Start (Docker Compose)
 
-**Data acquisition**
+Run the full pipeline (data ingestion, PostgreSQL loading/validation, and JupyterLab) without installing Python or PostgreSQL locally.
 
-```text
-scripts/Fetch_Data.py
+### Prerequisites
+- [Docker](https://docs.docker.com/get-docker/) with the Compose plugin (`docker compose`)
+- Git
+- Internet access (needed to pull images or fetch fresh market data)
+
+### 1. Clone the repository
+```bash
+git clone [https://github.com/huzaifa-khan-AiMl/Financial-Supply-Chain-Ripple-Analysis.git](https://github.com/huzaifa-khan-AiMl/Financial-Supply-Chain-Ripple-Analysis.git)
+cd Financial-Supply-Chain-Ripple-Analysis
 ```
 
-**Database creation and loading**
+### 2. Build and start the stack
+```bash
+docker compose up -d --wait
+```
+This pulls `postgres:18`, builds the `ripple-app` image, starts both containers in the background, and waits until `ripple-db` passes its `pg_isready` healthcheck.
 
-```text
-sql/schema.sql
-sql/load_csv.sql
+Confirm both services are healthy:
+```bash
+docker compose ps
 ```
 
-**Validation**
-
-```text
-sql/data_validation.sql
+### 3. Fetch raw market data *(optional since CSVs already exist in `data/raw/`)*
+```bash
+docker compose exec app python3 scripts/Fetch_Data.py
 ```
+> Re-running `Fetch_Data.py` updates CSVs on disk in `data/raw/`, which is bind-mounted into both containers. Existing rows inside PostgreSQL stay unchanged until you reload the tables.
 
-**Analysis**
-
-```text
-notebooks/Ripple_Effect_Analysis.ipynb
+### 4. Create tables, load CSVs, and run SQL validation
+```bash
+docker compose exec db psql -U ripple_user -d ripple_db -f /sql/schema.sql
+docker compose exec db psql -U ripple_user -d ripple_db -f /sql/load_csv.sql
+docker compose exec db psql -U ripple_user -d ripple_db -f /sql/data_validation.sql
 ```
+*(If connecting from a host GUI tool like DBeaver or pgAdmin, use host `localhost`, port `5433`, database `ripple_db`, user `ripple_user`, password `ripple_pass`.)*
+
+### 5. Open JupyterLab and run the analysis
+Print the login URL and access token from `ripple-app`:
+```bash
+docker compose logs app
+```
+Copy the `http://127.0.0.1:8888/lab?token=...` URL into your browser, open `notebooks/Ripple_Effect_Analysis.ipynb`, and run the cells.
+
+The data-loading cell connects to PostgreSQL automatically via the `DB_*` environment variables injected by Compose and prints:
+```text
+Loaded from PostgreSQL database (ripple_db on db)
+```
+If PostgreSQL is unavailable (for example, when running the notebook standalone outside Docker), it automatically falls back to reading the CSV files in `data/raw/`.
+
+### Stopping & resetting
+- **Stop containers while keeping your database intact:**
+  ```bash
+  docker compose down
+  ```
+- **Wipe the PostgreSQL volume and start completely fresh:**
+  ```bash
+  docker compose down -v
+  ```
 
 This structure keeps ingestion, storage, validation, visualization, and analysis from becoming a single monolithic notebook.
 
